@@ -14,7 +14,7 @@ stopifnot(identical(
   trimws(rules, which = "right"),
   readLines("docs/field-rules.txt")
 ))
-for (split in "tuning") {
+for (split in c("tuning", "heldout")) {
   report <- system2(
     file.path(R.home("bin"), "Rscript"),
     c("--vanilla", "evaluation/report.R", split),
