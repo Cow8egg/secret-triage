@@ -74,20 +74,37 @@ class Session(unittest.TestCase):
             try:
                 request(403, foreign=True)
                 page = request(200)
-                self.assertIn("Review 5", page)
-                self.assertNotIn("12201010000", page)
-                row = next(
-                    block for block in page.split("<article>") if "line 3<" in block
-                )
-                action = re.findall('value="([0-9]+:dummy)"', row)[0]
+                self.assertIn("Review 6", page)
+                self.assertIsNone(re.search("[0-4]{3}[01]{12}", page))
+
+                def dummy(page: str) -> str:
+                    row = next(
+                        block for block in page.split("<article>") if "line 3<" in block
+                    )
+                    return str(re.findall('value="([0-9]+:dummy)"', row)[0])
+
                 token = queue.token
-                request(409, token, action, True)
-                request(303, token, action)
-                request(409, token, action)
-                self.assertIn("Review 4", request(200))
-                self.assertEqual(Review(None).data["attention"], 4)
-                request(303, queue.token, "undo")
+                request(409, token, dummy(page), True)
+                request(409, token, "confirm")
+                request(303, token, dummy(page))
+                request(409, token, dummy(page))
+                page = request(200)
+                self.assertIn("Nothing moves yet. 1 more dummy vote", page)
+                self.assertEqual(queue.data["labels"], 0)
+                request(303, queue.token, "cancel")
+                self.assertNotIn("Save vote", request(200))
+                request(303, queue.token, dummy(page))
+                request(303, queue.token, "confirm")
+                page = request(200)
+                self.assertIn("Review 6", page)
+                request(303, queue.token, dummy(page))
+                self.assertIn("This vote moves 1 finding", request(200))
+                request(303, queue.token, "confirm")
                 self.assertIn("Review 5", request(200))
+                self.assertEqual(Review(None).data["attention"], 5)
+                request(303, queue.token, "undo")
+                self.assertIn("Review 6", request(200))
+                request(303, queue.token, "undo")
                 self.assertEqual(queue.data["labels"], 0)
                 self.assertFalse(Path(".triage-feedback").exists())
             finally:

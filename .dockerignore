@@ -6,3 +6,8 @@
 !triage.R
 !R/
 !R/*.R
+!R/field.csv
+!reviewer/
+reviewer/*
+!reviewer/app.py
+!reviewer/page.html

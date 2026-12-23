@@ -26,6 +26,7 @@ article span,header span{width:fit-content;font-size:13px;font-weight:650;paddin
 .sensitive,.bad{background:#ffe5df;color:#902f21}
 .uncertain{background:#fff1cf;color:#744600}
 .ok,.likely_dummy{background:#d9f3ea;color:#075f4d}
+.ask{margin:16px 0;padding:16px 20px;background:white;border:2px solid #b7791f;border-radius:12px}.ask p{margin:6px 0 14px}
 .panel{margin:16px 0;background:white;border:1px solid #d5dfe2;border-radius:12px;overflow:hidden}
 .panel p{padding:10px 20px}
 footer{justify-content:space-between;padding:6px 0 35px}
@@ -39,8 +40,9 @@ button[value$$=":sensitive"]{color:#90351a}
 <section><div><small>$mode · Local only</small><h1>Review queue</h1></div>
 <div class="buttons"><button name="action" value="rescan">Rescan</button>
 <button name="action" value="undo" $undo>Undo last vote</button></div></section>
-<p>Check the source locally before voting. Each vote affects similar findings and triggers a new scan. Protected patterns stay in review. No source values appear here.</p>
+<p>Check the source locally before voting. A vote covers every finding with the same shape. Two dummy votes are the minimum to lower a group, and protected shapes never move. No source values appear here.</p>
 <nav aria-label="Findings">$tabs</nav>
+$question
 <div class="panel">$rows</div>
 <footer><small>$labels saved votes · Page $page of $pages</small><div>$prev $next</div></footer>
 </form>

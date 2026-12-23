@@ -1,5 +1,5 @@
 #' Exercise the real traversal on an isolated generated Git working tree.
-#' @param tree Optional fitted tree.
+#' @param tree Optional ordering tree from train_field.
 #' @return Zero on full coverage. Any wrong location or skipped file fails.
 benchmark <- function(tree) {
   path <- tempfile(pattern = "triage-bench-")

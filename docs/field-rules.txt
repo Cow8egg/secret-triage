@@ -1,0 +1,393 @@
+
+ Rule number: 247 [label=real cover=10 (1%) prob=0.96]
+   wordlike< 0.5
+   width>=2.5
+   variety< 2.5
+   fixture< 0.5
+   assignment>=0.5
+   expression< 0.5
+   width< 3.5
+
+ Rule number: 5 [label=real cover=5 (0%) prob=0.96]
+   wordlike>=0.5
+   structured>=0.5
+
+ Rule number: 51 [label=real cover=5 (0%) prob=0.93]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured>=0.5
+   placeholder>=0.5
+
+ Rule number: 229 [label=real cover=7 (1%) prob=0.91]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy< 3.5
+   quoted>=0.5
+   width>=3.5
+   assignment>=0.5
+
+ Rule number: 31 [label=real cover=37 (3%) prob=0.91]
+   wordlike< 0.5
+   width>=2.5
+   variety< 2.5
+   fixture>=0.5
+
+ Rule number: 29 [label=real cover=37 (3%) prob=0.91]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy>=3.5
+
+ Rule number: 223 [label=real cover=47 (4%) prob=0.88]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment>=0.5
+   variety>=1.5
+   fixture>=0.5
+   issued< 0.5
+
+ Rule number: 115 [label=real cover=39 (3%) prob=0.87]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy< 3.5
+   quoted>=0.5
+   width< 3.5
+
+ Rule number: 217 [label=real cover=10 (1%) prob=0.84]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment>=0.5
+   variety< 1.5
+   expression< 0.5
+   width>=1.5
+
+ Rule number: 225 [label=real cover=7 (1%) prob=0.81]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy< 3.5
+   quoted< 0.5
+   variety< 3.5
+   structured>=0.5
+
+ Rule number: 445 [label=real cover=21 (2%) prob=0.79]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment>=0.5
+   variety>=1.5
+   fixture>=0.5
+   issued>=0.5
+   expression< 0.5
+
+ Rule number: 109 [label=real cover=7 (1%) prob=0.77]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment>=0.5
+   variety< 1.5
+   expression>=0.5
+
+ Rule number: 159 [label=real cover=22 (2%) prob=0.76]
+   wordlike>=0.5
+   structured< 0.5
+   assignment>=0.5
+   issued< 0.5
+   quoted>=0.5
+   entropy>=0.5
+   variety< 1.5
+
+ Rule number: 455 [label=real cover=20 (2%) prob=0.73]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy< 3.5
+   quoted< 0.5
+   variety>=3.5
+   placeholder< 0.5
+   width>=3.5
+
+ Rule number: 397 [label=real cover=8 (1%) prob=0.68]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety>=3.5
+   issued< 0.5
+   entropy< 2.5
+   assignment>=0.5
+
+ Rule number: 221 [label=real cover=49 (4%) prob=0.68]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment>=0.5
+   variety>=1.5
+   fixture< 0.5
+   expression< 0.5
+
+ Rule number: 193 [label=real cover=11 (1%) prob=0.66]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety< 3.5
+   fixture< 0.5
+   placeholder>=0.5
+
+ Rule number: 199 [label=real cover=12 (1%) prob=0.64]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety>=3.5
+   issued< 0.5
+   entropy>=2.5
+
+ Rule number: 317 [label=real cover=17 (1%) prob=0.63]
+   wordlike>=0.5
+   structured< 0.5
+   assignment>=0.5
+   issued< 0.5
+   quoted>=0.5
+   entropy>=0.5
+   variety>=1.5
+   width< 1.5
+
+ Rule number: 203 [label=real cover=11 (1%) prob=0.61]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured>=0.5
+   placeholder< 0.5
+   fixture< 0.5
+   expression< 0.5
+
+ Rule number: 391 [label=real cover=44 (4%) prob=0.54]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety< 3.5
+   fixture>=0.5
+   issued< 0.5
+   assignment>=0.5
+
+ Rule number: 155 [label=real cover=15 (1%) prob=0.54]
+   wordlike>=0.5
+   structured< 0.5
+   assignment>=0.5
+   issued< 0.5
+   quoted< 0.5
+   variety< 1.5
+   entropy>=0.5
+
+ Rule number: 454 [label=other cover=17 (1%) prob=0.39]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy< 3.5
+   quoted< 0.5
+   variety>=3.5
+   placeholder< 0.5
+   width< 3.5
+
+ Rule number: 78 [label=other cover=16 (1%) prob=0.37]
+   wordlike>=0.5
+   structured< 0.5
+   assignment>=0.5
+   issued< 0.5
+   quoted>=0.5
+   entropy< 0.5
+
+ Rule number: 246 [label=other cover=5 (0%) prob=0.27]
+   wordlike< 0.5
+   width>=2.5
+   variety< 2.5
+   fixture< 0.5
+   assignment>=0.5
+   expression< 0.5
+   width>=3.5
+
+ Rule number: 396 [label=other cover=11 (1%) prob=0.22]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety>=3.5
+   issued< 0.5
+   entropy< 2.5
+   assignment< 0.5
+
+ Rule number: 154 [label=other cover=9 (1%) prob=0.21]
+   wordlike>=0.5
+   structured< 0.5
+   assignment>=0.5
+   issued< 0.5
+   quoted< 0.5
+   variety< 1.5
+   entropy< 0.5
+
+ Rule number: 100 [label=other cover=13 (1%) prob=0.20]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured>=0.5
+   placeholder< 0.5
+   fixture>=0.5
+
+ Rule number: 220 [label=other cover=22 (2%) prob=0.18]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment>=0.5
+   variety>=1.5
+   fixture< 0.5
+   expression>=0.5
+
+ Rule number: 224 [label=other cover=61 (5%) prob=0.17]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy< 3.5
+   quoted< 0.5
+   variety< 3.5
+   structured< 0.5
+
+ Rule number: 390 [label=other cover=29 (2%) prob=0.16]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety< 3.5
+   fixture>=0.5
+   issued< 0.5
+   assignment< 0.5
+
+ Rule number: 60 [label=other cover=21 (2%) prob=0.14]
+   wordlike< 0.5
+   width>=2.5
+   variety< 2.5
+   fixture< 0.5
+   assignment< 0.5
+
+ Rule number: 228 [label=other cover=9 (1%) prob=0.13]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy< 3.5
+   quoted>=0.5
+   width>=3.5
+   assignment< 0.5
+
+ Rule number: 192 [label=other cover=114 (9%) prob=0.10]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety< 3.5
+   fixture< 0.5
+   placeholder< 0.5
+
+ Rule number: 76 [label=other cover=39 (3%) prob=0.10]
+   wordlike>=0.5
+   structured< 0.5
+   assignment>=0.5
+   issued< 0.5
+   quoted< 0.5
+   variety>=1.5
+
+ Rule number: 216 [label=other cover=21 (2%) prob=0.08]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment>=0.5
+   variety< 1.5
+   expression< 0.5
+   width< 1.5
+
+ Rule number: 194 [label=other cover=45 (4%) prob=0.07]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety< 3.5
+   fixture>=0.5
+   issued>=0.5
+
+ Rule number: 26 [label=other cover=36 (3%) prob=0.07]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment< 0.5
+
+ Rule number: 98 [label=other cover=16 (1%) prob=0.05]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured< 0.5
+   variety>=3.5
+   issued>=0.5
+
+ Rule number: 8 [label=other cover=167 (14%) prob=0.03]
+   wordlike>=0.5
+   structured< 0.5
+   assignment< 0.5
+
+ Rule number: 226 [label=other cover=8 (1%) prob=0.02]
+   wordlike< 0.5
+   width>=2.5
+   variety>=2.5
+   entropy< 3.5
+   quoted< 0.5
+   variety>=3.5
+   placeholder>=0.5
+
+ Rule number: 18 [label=other cover=84 (7%) prob=0.02]
+   wordlike>=0.5
+   structured< 0.5
+   assignment>=0.5
+   issued>=0.5
+
+ Rule number: 122 [label=other cover=9 (1%) prob=0.00]
+   wordlike< 0.5
+   width>=2.5
+   variety< 2.5
+   fixture< 0.5
+   assignment>=0.5
+   expression>=0.5
+
+ Rule number: 444 [label=other cover=6 (0%) prob=0.00]
+   wordlike< 0.5
+   width< 2.5
+   quoted>=0.5
+   assignment>=0.5
+   variety>=1.5
+   fixture>=0.5
+   issued>=0.5
+   expression>=0.5
+
+ Rule number: 202 [label=other cover=6 (0%) prob=0.00]
+   wordlike< 0.5
+   width< 2.5
+   quoted< 0.5
+   structured>=0.5
+   placeholder< 0.5
+   fixture< 0.5
+   expression>=0.5
+
+ Rule number: 316 [label=other cover=9 (1%) prob=0.00]
+   wordlike>=0.5
+   structured< 0.5
+   assignment>=0.5
+   issued< 0.5
+   quoted>=0.5
+   entropy>=0.5
+   variety>=1.5
+   width>=1.5
+

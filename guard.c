@@ -111,11 +111,13 @@ SEXP peak_mib(void) {
 #endif
 }
 
-// A private, bounded version-one event log. Lock the workspace descriptor so
+// A private, bounded version-two event log. Lock the workspace descriptor so
 // concurrent writers never lock an obsolete inode after an atomic rename.
 #include <sys/file.h>
 #include <stdlib.h>
-#define EVENT_LIMIT (13 * 256)
+// Fifteen feature digits, one vote and a newline.
+#define EVENT_SIZE 17
+#define EVENT_LIMIT (EVENT_SIZE * 256)
 SEXP feedback_log(SEXP demo, SEXP expected, SEXP replacement) {
     const char *path = asLogical(demo) ? ".triage-demo-feedback" : ".triage-feedback";
     char stage[] = ".triage-pending-XXXXXX";
@@ -137,7 +139,7 @@ SEXP feedback_log(SEXP demo, SEXP expected, SEXP replacement) {
              (info.st_mode & 0777) == 0600 && info.st_size <= EVENT_LIMIT;
         if (ok) {
             ssize_t n = read(fd, bytes, sizeof(bytes));
-            ok = n >= 0 && n == info.st_size && n % 13 == 0;
+            ok = n >= 0 && n == info.st_size && n % EVENT_SIZE == 0;
             if (ok)
                 count = (size_t)n;
         }
@@ -146,7 +148,7 @@ SEXP feedback_log(SEXP demo, SEXP expected, SEXP replacement) {
     }
     if (ok && changing) {
         ok = TYPEOF(expected) == RAWSXP && TYPEOF(replacement) == RAWSXP &&
-             length(replacement) <= EVENT_LIMIT && length(replacement) % 13 == 0 &&
+             length(replacement) <= EVENT_LIMIT && length(replacement) % EVENT_SIZE == 0 &&
              length(expected) == (int)count &&
              (!count || !memcmp(bytes, RAW(expected), count));
         int fd = ok ? mkstemp(stage) : -1;

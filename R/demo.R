@@ -30,7 +30,7 @@ sandbox <- function() {
 #' @param fixture Synthetic sandbox with answer key.
 #' @return Counts only. Failure cannot print source or a planted marker.
 challenge <- function(tree, fixture = sandbox()) {
-  hits <- parse_bytes(charToRaw(fixture$text), 1L, 4096L)
+  hits <- parse_bytes(charToRaw(fixture$text), 1L, 4096L)$hits
   ranking <- review_order(hits, tree)
   positions <- vapply(hits[head(ranking, 500)], function(h) h$line, integer(1))
   ranks <- match(fixture$planted, positions)

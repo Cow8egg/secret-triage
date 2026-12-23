@@ -4,14 +4,27 @@
 main <- function(args) {
   if (identical(args, "--help")) {
     cat(
-      "Rscript --vanilla triage.R [demo] [--no-model]\n",
-      "Rscript --vanilla triage.R scan|repo RELATIVE_PATH [--locations] [--no-model]\n",
-      "Rscript --vanilla triage.R evaluate | export | benchmark\n",
-      "Rscript --vanilla triage.R review-demo | curriculum\n",
-      "Scan, repo and review-demo: [--json | --locations] [--feedback [--label PATTERN dummy|sensitive | --undo]]\n",
-      "Example: Rscript --vanilla triage.R scan inputs/config --locations\n",
-      "Exit 0 clean or successful demo/evaluation, 1 findings, 2 incomplete or failed.\n",
-      "Locations are file ordinals and line numbers. Rules never hide findings.\n",
+      "Rscript --vanilla triage.R MODE RELATIVE_PATH [options]\n",
+      "\n",
+      "Modes\n",
+      "  repo      working tree, without .git\n",
+      "  staged    lines added to the Git index, for a pre-commit check\n",
+      "  history   lines added in every reachable commit\n",
+      "  scan      one file or folder, including .git\n",
+      "Options\n",
+      "  --paths            ranked list with file names and line numbers\n",
+      "  --locations        ranked list with ordinals instead of names\n",
+      "  --json | --sarif   machine-readable reports (SARIF names files)\n",
+      "  --names            add file names to --json\n",
+      "  --baseline FILE    count reviewed findings, report only new ones\n",
+      "  --write-baseline   print a baseline of the current findings\n",
+      "  --allow-binary     count binary files without failing coverage\n",
+      "  --no-model         order with fixed rules\n",
+      "  --feedback [--preview] [--label PATTERN dummy|sensitive | --undo]\n",
+      "Synthetic checks\n",
+      "  demo | evaluate | export | benchmark | review-demo | curriculum\n",
+      "\n",
+      "Exit 0 clean, 1 findings, 2 incomplete or failed. No value is printed.\n",
       sep = ""
     )
     return(0L)
@@ -27,32 +40,59 @@ main <- function(args) {
     change <- args[at:length(args)]
     args <- head(args, at - 1L)
   }
-  disabled <- "--no-model" %in% args
-  locations <- "--locations" %in% args
-  json <- "--json" %in% args
-  feedback <- "--feedback" %in% args
-  args <- args[
-    !args %in% c("--locations", "--no-model", "--json", "--feedback")
-  ]
+  accepted <- NULL
+  at <- which(args == "--baseline")
+  if (length(at)) {
+    stopifnot(length(at) == 1L, at < length(args))
+    accepted <- args[at + 1L]
+    args <- args[-c(at, at + 1L)]
+  }
+  flags <- grep("^--", args, value = TRUE)
+  args <- args[!args %in% flags]
+  views <- c("--locations", "--paths", "--json", "--sarif", "--write-baseline")
+  view <- sub("--", "", intersect(flags, views), fixed = TRUE)
+  switches <- c(
+    "--no-model",
+    "--feedback",
+    "--preview",
+    "--allow-binary",
+    "--names"
+  )
+  stopifnot(all(flags %in% c(views, switches)), length(view) <= 1L)
+  if (!length(view)) {
+    view <- "counts"
+  }
+  disabled <- "--no-model" %in% flags
+  feedback <- "--feedback" %in% flags
+  preview <- "--preview" %in% flags
+  binary <- "--allow-binary" %in% flags
   if (!length(args)) {
     args <- "demo"
   }
   command <- args[1]
-  path_command <- command %in% c("scan", "repo")
+  path_command <- command %in% c("scan", "repo", "staged", "history")
   reviewing <- path_command || command == "review-demo"
+  named <- view %in%
+    c("paths", "sarif", "write-baseline") ||
+    "--names" %in% flags ||
+    !is.null(accepted)
   stopifnot(
     reviewing ||
       command %in% c("demo", "benchmark", "evaluate", "export", "curriculum"),
     length(args) == if (path_command) 2L else 1L,
-    reviewing || !(locations || json || feedback || length(change)),
-    !(json && locations),
-    !length(change) || feedback
+    reviewing || !length(setdiff(flags, "--no-model")),
+    path_command || !(named || binary),
+    !length(change) || feedback,
+    !preview || length(change) == 3L,
+    !"--names" %in% flags || view == "json"
   )
   tree <- if (!disabled) {
     tryCatch(
       {
         source("R/model.R")
-        train_tree()
+        source("R/ladder.R")
+        source("R/field.R")
+        if (reviewing || command == "benchmark") train_field() else train_tree()
       },
       error = function(e) NULL
     )
@@ -85,7 +125,7 @@ main <- function(args) {
     }
     return(0L)
   }
-  if (!json) {
+  if (!view %in% c("json", "sarif", "write-baseline")) {
     cat(
       if (is.null(tree)) "ordering rules (fallback)" else "ordering tree",
       "\n"
@@ -103,19 +143,49 @@ main <- function(args) {
     source("R/review.R")
   }
   if (reviewing) {
-    if (json) {
+    if (view %in% c("json", "sarif")) {
       stopifnot(requireNamespace("jsonlite", quietly = TRUE))
     }
-    if (path_command) {
-      scan <- scan_path(args[2], command == "repo")
+    if (named) {
+      source("R/baseline.R")
+      source("R/sarif.R")
+      if (view == "write-baseline") {
+        stopifnot(is.null(accepted))
+        seal$salt <- new_salt()
+      } else if (!is.null(accepted)) {
+        accepted <- read_baseline(accepted)
+      }
+    }
+    if (command %in% c("staged", "history")) {
+      source("R/changes.R")
+      scan <- scan_changes(args[2], command == "history", binary)
+    } else if (path_command) {
+      scan <- scan_path(args[2], command == "repo", named, binary)
     } else {
       if (feedback) {
         dyn.load("guard.so")
       }
       scan <- review_demo()
     }
-    queue <- queue_report(scan, tree, !path_command, feedback, change)
-    return(emit_queue(scan, queue, locations, json))
+    if (view == "write-baseline") {
+      write_baseline(scan$hits)
+      return(if (scan$skipped) 2L else 0L)
+    }
+    if (!is.null(accepted)) {
+      known <- known_findings(scan$hits, accepted)
+      scan$hits <- scan$hits[!known]
+      scan$known <- sum(known)
+    }
+    queue <- queue_report(
+      scan,
+      tree,
+      !path_command,
+      feedback,
+      change,
+      preview,
+      view %in% c("paths", "sarif") || "--names" %in% flags
+    )
+    return(emit_queue(scan, queue, view))
   }
   if (command == "benchmark") {
     source("R/benchmark.R")

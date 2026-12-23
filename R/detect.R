@@ -36,13 +36,36 @@ features <- function(value, context) {
   )
 }
 
+# Set only while a baseline is written or compared. See R/baseline.R.
+seal <- new.env(parent = emptyenv())
+seal$salt <- ""
+
+#' Shorten a salted digest until many inputs share each result.
+#' @param use Separates the purposes a digest serves.
+#' @param text Input that must not be recoverable from the result.
+#' @param width Hexadecimal digits to keep.
+#' @return Lowercase hexadecimal text.
+digest_text <- function(use, text, width) {
+  bytes <- charToRaw(paste(seal$salt, use, text, sep = "\n"))
+  substr(tools::sha256sum(bytes = bytes), 1L, width)
+}
+
 #' Encode candidate-local cues before discarding the value.
 #' @param value Candidate text, used only inside this call.
 #' @param category Fixed detector family.
 #' @param fixture Binary evidence of a test or example context.
 #' @param production Binary evidence of an operational context.
+#' @param issued Whether the key names something a machine normally generates.
+#' @param quoted Whether the value starts right after a quotation mark.
 #' @return Numeric features, fixed category and zero raw evidence.
-candidate <- function(value, category, fixture, production) {
+candidate <- function(
+  value,
+  category,
+  fixture,
+  production,
+  issued = FALSE,
+  quoted = FALSE
+) {
   strong <- category %in%
     c("provider", "jwt", "userinfo", "delimiter") ||
     any(vapply(structured, grepl, logical(1), x = value, perl = TRUE))
@@ -58,10 +81,20 @@ candidate <- function(value, category, fixture, production) {
       value,
       ignore.case = TRUE
     ),
-    structured = strong
+    structured = strong,
+    issued = issued || strong,
+    quoted = quoted,
+    # Calls, templates and lookups are code that yields a value elsewhere.
+    expression = grepl("[](){}<>$%[]", value),
+    # Letters joined by separators: identifiers, paths, package names, prose.
+    wordlike = grepl(
+      "^[/._-]*[A-Za-z]{1,20}([./_-]+[A-Za-z]{1,20})*[/._-]*$",
+      value
+    )
   )
   list(
     category = category,
+    check = if (nzchar(seal$salt)) digest_text("check", value, 2L),
     x = features(value, category),
     context = as.integer(flags) |> setNames(names(flags))
   )
@@ -91,6 +124,9 @@ detect <- function(line, fixture = FALSE, production = FALSE) {
   ) {
     hits <- list(candidate("key", "delimiter", fixture, production))
   }
+  # A person can pick any password, so a word such as "mock" inside one proves
+  # little. A service issues tokens and API keys, so there the word is evidence.
+  machine <- "(?i)token|api[_-]?key|private[_-]?key|access[_-]?key[_-]?id|client[_-]?secret"
   pattern <- "(?i)\\b[[:alnum:]_]*(?:token|secret|password|passwd|pwd|api[_-]?key|private[_-]?key|credential|access[_-]?key[_-]?id|client[_-]?secret)[\"']?\\s*[:=]\\s*[\"']?([^\"'[:space:],;]{1,4096})"
   # A non-overlapping match consumes the value once, so contextual detection
   # below only sees the remainder of the line.
@@ -99,11 +135,14 @@ detect <- function(line, fixture = FALSE, production = FALSE) {
     start <- attr(matches, "capture.start")[, 1]
     end <- start + attr(matches, "capture.length")[, 1] - 1
     for (i in seq_along(start)) {
+      name <- sub("[:=].*", "", substr(line, matches[i], start[i] - 1L))
       hits[[length(hits) + 1L]] <- candidate(
         substr(line, start[i], end[i]),
         "assignment",
         fixture,
-        production
+        production,
+        issued = grepl(machine, name, perl = TRUE),
+        quoted = substr(line, start[i] - 1L, start[i] - 1L) %in% c("'", '"')
       )
     }
     regmatches(line, list(matches)) <- " "
@@ -125,14 +164,20 @@ detect <- function(line, fixture = FALSE, production = FALSE) {
     regmatches(line, matches) <- " "
   }
   if (grepl(context_words, line, perl = TRUE)) {
-    for (token in regmatches(
-      line,
-      gregexpr("[a-zA-Z0-9+/_.=-]{12,}", line, perl = TRUE)
-    )[[1]]) {
-      if (tolower(token) == "authorization") {
+    matches <- gregexpr("[a-zA-Z0-9+/_.=-]{12,}", line, perl = TRUE)
+    tokens <- regmatches(line, matches)[[1]]
+    before <- matches[[1]] - 1L
+    for (i in seq_along(tokens)) {
+      if (tolower(tokens[i]) == "authorization") {
         next
       }
-      item <- candidate(token, "context", fixture, production)
+      item <- candidate(
+        tokens[i],
+        "context",
+        fixture,
+        production,
+        quoted = substr(line, before[i], before[i]) %in% c("'", '"')
+      )
       if (item$x["entropy"] >= 2) {
         hits[[length(hits) + 1L]] <- item
       }

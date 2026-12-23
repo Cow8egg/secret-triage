@@ -1,6 +1,6 @@
 .libPaths(c(".library", .libPaths()))
 files <- list.files(
-  c(".", "R", "tests", "ci"),
+  c(".", "R", "tests", "ci", "evaluation"),
   pattern = "[.]R$",
   full.names = TRUE
 )
@@ -21,7 +21,7 @@ for (file in files) {
     stop("lint failed")
   }
 }
-for (file in list.files("R", full.names = TRUE)) {
+for (file in list.files("R", "[.]R$", full.names = TRUE)) {
   source(file)
 }
 codetools::checkUsageEnv(globalenv(), report = function(message) stop(message))

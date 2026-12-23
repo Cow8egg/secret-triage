@@ -1,5 +1,5 @@
 .libPaths(c(".library", .libPaths()))
-for (file in list.files("R", full.names = TRUE)) {
+for (file in list.files("R", "[.]R$", full.names = TRUE)) {
   source(file)
 }
 
@@ -160,7 +160,7 @@ privacy <- function() {
   writeBin(as.raw(c(0x00, 0x20)), "inputs/binary")
   writeBin(as.raw(0xff), "inputs/invalid")
   writeLines(strrep("a", 4097), "inputs/huge")
-  writeBin(raw(1048577), "inputs/over")
+  writeBin(rep(charToRaw("a\n"), 2097153), "inputs/over")
   stopifnot(file.symlink("../clean", "inputs/link"))
   # An unreadable file cannot be inspected by the leak checker. Test it as
   # an empty file, then restore read access immediately after child execution.
@@ -192,12 +192,16 @@ privacy <- function() {
   stopifnot(any(grepl("line 1", low)))
   dir.create("tests")
   writeLines('password="dummy-value"', "tests/secret_scan.R")
-  run(c("repo", "tests", "--json"), 1, '"attention":0')
+  run(c("repo", "tests", "--json"), 1, '"attention":1')
   dir.create("live")
   writeLines('password="dummy-value"', "live/config")
   run(c("repo", "live", "--json"), 1, '"tier":"sensitive"')
+  # A person may have picked "dummy-value" as a real password, so it needs a
+  # look. A machine-issued token cannot be "dummy-value".
+  writeLines('api_token="dummy-value"', "tests/secret_scan.R")
+  run(c("repo", "tests", "--json"), 1, '"attention":0')
   run("export", 0, "")
-  stopifnot(file.rename("R/model.R", "missing"))
+  stopifnot(file.rename("R/field.csv", "missing"))
   fallback <- run(
     c("scan", "low", "--locations"),
     1,
@@ -209,3 +213,5 @@ privacy <- function() {
 privacy()
 
 source("tests/review.R")
+source("tests/sources.R")
+source("tests/evaluation.R")

@@ -1,0 +1,38 @@
+split tuning projects 140 with real 133 real places 8895 
+
+Detection
+secret-triage    reported 147983  real  7031  recall 79.0%  precision 4.8%  labelled-only precision 44.0%
+                 mean recall per project, percent 69.3 [63.8, 75.0]
+gitleaks 8.30.1  reported   6538  real  5455  recall 61.3%  precision 83.4%  labelled-only precision 84.8%
+                 mean recall per project, percent 27.9 [22.7, 33.5]
+either           reported 148720  real  7228  recall 81.3%  precision 4.9%  labelled-only precision 43.4%
+                 mean recall per project, percent 74.4 [69.4, 79.6]
+
+Share of a project's queue read until 90% of its detected real places
+projects 125  mean percent with 95% interval
+file order             90.0 [90.0, 90.0]
+rules                  65.6 [59.4, 71.4]
+synthetic tree         62.4 [58.0, 66.7]
+tiers, rules           62.6 [56.5, 68.6]
+tiers, real-code tree  29.0 [24.9, 33.6]
+rules minus real-code tree, points 36.6 [30.3, 42.7] 
+real-code tree better in 103 projects, worse in 11 , equal in 11 
+
+Same reading budget as Gitleaks, projects where it reports anything
+projects 97  mean percent of real places seen
+gitleaks               38.2 [32.3, 44.3]
+file order             5.1 [3.2, 7.7]
+rules                  22.7 [18.0, 27.8]
+synthetic tree         6.9 [4.2, 10.2]
+tiers, rules           21.7 [16.8, 27.0]
+tiers, real-code tree  23.5 [18.5, 29.0]
+real-code tree minus gitleaks, points -14.7 [-19.8, -10.0] 
+
+Where findings land, by hand label
+              label
+level               T      X      F unlabelled
+  sensitive      1417     61   1041       2929
+  uncertain      5614   1006   6536     129052
+  likely_dummy      0      3    292         32
+former policy, real places in likely_dummy 32 now 0 
+other places moved back into attention 11

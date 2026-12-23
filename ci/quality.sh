@@ -10,5 +10,5 @@ if ! command -v air >/dev/null || [[ -n ${CI:-} ]]; then
   tar -xzf "$scratch/air.tar.gz" -C "$scratch"
   export PATH="$scratch/air-x86_64-unknown-linux-gnu:$PATH"
 fi
-air format --check R tests install.R triage.R ci/check.R
+air format --check R tests evaluation install.R triage.R ci/check.R
 Rscript --vanilla ci/check.R

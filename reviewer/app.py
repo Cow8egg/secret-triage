@@ -34,14 +34,17 @@ PRACTICE = {
 class Review:
     """Hold only coarse evidence in memory and let the R scanner own all decisions."""
 
-    def __init__(self, path: str | None):
+    def __init__(self, path: str | None, names: bool = False):
         self.target = ["review-demo"] if path is None else ["repo", path]
+        self.names = ["--names"] if names and path is not None else []
         self.data: dict[str, Any] = {}
         self.token = ""
+        self.pending: tuple[str, int] | None = None
         self.refresh()
 
     def refresh(self, *args: str) -> None:
         """Rescan the same target, accepting incomplete coverage only if explicitly marked."""
+        self.pending = None
         self.token = secrets.token_hex(24)
         proc = subprocess.run(
             [
@@ -51,6 +54,7 @@ class Review:
                 *self.target,
                 "--json",
                 "--feedback",
+                *self.names,
                 *args,
             ],
             stdout=subprocess.PIPE,
@@ -73,7 +77,8 @@ class Review:
                 item["tier"] in TIERS
                 and re.fullmatch(r"[a-z_]{1,24}", item["category"])
                 and re.fullmatch(r"\.(?:/[0-9]+){0,65}", item["alias"])
-                and re.fullmatch(r"[0-4][1-4][0-4][01]{8}", item["pattern"])
+                and re.fullmatch(r"[0-4][1-4][0-4][01]{12}", item["pattern"])
+                and isinstance(item.get("path", ""), str)
                 and all(type(item[k]) is int and item[k] > 0 for k in ("line", "rank"))
             ):
                 raise ValueError
@@ -85,17 +90,57 @@ class Review:
             raise ValueError
         if action == "undo" and self.data["labels"]:
             self.refresh("--undo")
-        elif action == "rescan":
+        elif action == "rescan" or (action == "cancel" and self.pending):
             self.refresh()
+        elif action == "confirm" and self.pending:
+            self.refresh("--label", self.pending[0], "dummy")
         else:
             index, label = action.split(":")
             if not index.isdecimal() or label not in ACTIONS:
                 raise ValueError
             item = self.data["items"][int(index)]
-            self.refresh("--label", item["pattern"], label)
+            vote = ("--label", item["pattern"], label)
+            if label == "sensitive":
+                self.refresh(*vote)
+                return
+            # A dummy vote can lower other findings. Show which ones first.
+            self.refresh("--preview", *vote)
+            effect = self.data["preview"]
+            for key in ("similar", "moves", "needed"):
+                if type(effect[key]) is not int:
+                    raise ValueError
+            self.pending = (item["pattern"], item["rank"])
+
+    def question(self) -> str:
+        """Describe a pending dummy vote and ask for confirmation."""
+        if self.pending is None:
+            return ""
+        code, rank = self.pending
+        effect = self.data["preview"]
+        ranks = [i["rank"] for i in self.data["items"] if i["pattern"] == code]
+        listed = ", ".join(f"#{n}" for n in ranks[:12])
+        if len(ranks) > 12:
+            listed += f" and {len(ranks) - 12} more"
+        if effect["needed"] < 0:
+            result = "This pattern is protected. Dummy votes never lower it."
+        elif effect["moves"]:
+            result = f'This vote moves {effect["moves"]} finding(s) to Likely dummy.'
+        elif effect["needed"]:
+            result = (
+                "Nothing moves yet. "
+                f'{effect["needed"]} more dummy vote(s) would move this group.'
+            )
+        else:
+            result = "This group is already in Likely dummy."
+        return (
+            f'<div class="ask" role="alert"><strong>Mark #{rank} as dummy?</strong>'
+            f"<p>{result} The vote covers every finding with this shape: {listed}.</p>"
+            '<div class="buttons"><button name="action" value="confirm">Save vote</button>'
+            '<button name="action" value="cancel">Cancel</button></div></div>'
+        )
 
     def render(self, tab: str, page: int) -> bytes:
-        """Render one bounded page. No repository path, source text or feature code is sent."""
+        """Render one bounded page. Never send source text or feature codes."""
         data = self.data
         items = data["items"]
         visible = [
@@ -117,7 +162,9 @@ class Review:
                 else row["category"].title()
             )
             location = (
-                "Sandbox" if self.target == ["review-demo"] else "File " + row["alias"]
+                "Sandbox"
+                if self.target == ["review-demo"]
+                else row.get("path", "File " + row["alias"])
             )
             rows.append(
                 f'<article><b>#{row["rank"]}</b><div><strong>{escape(title)}'
@@ -150,6 +197,7 @@ class Review:
             token=self.token,
             tabs=tabs,
             undo="" if data["labels"] and data["complete"] else "disabled",
+            question=self.question(),
             rows="".join(rows) or "<p>No findings in this view.</p>",
             prev=f'<a href="/{tab}/{page-1}">Previous</a>' if page > 1 else "",
             next=f'<a href="/{tab}/{page+1}">Next</a>' if page < pages else "",
@@ -158,7 +206,7 @@ class Review:
         ).encode()
 
 
-def handler(review: Review) -> type[BaseHTTPRequestHandler]:
+def handler(review: Review, published: int = 0) -> type[BaseHTTPRequestHandler]:
     """Restrict the server to same-origin form actions on fixed local routes."""
 
     class Handler(BaseHTTPRequestHandler):
@@ -176,7 +224,8 @@ def handler(review: Review) -> type[BaseHTTPRequestHandler]:
 
         def respond(self, write: bool) -> None:
             """Fail closed on unexpected routes, bodies or model failures."""
-            host = f"127.0.0.1:{self.connection.getsockname()[1]}"
+            port = published or self.connection.getsockname()[1]
+            host = f"127.0.0.1:{port}"
             route = re.fullmatch(r"/(queue|all|dummy)/([1-9][0-9]{0,4})", self.path)
             if self.headers.get_all("Host") != [host] or (
                 not route and self.path != "/"
@@ -256,9 +305,21 @@ def main() -> int:
     parser.add_argument(
         "--repo", help="approved relative working tree under this checkout"
     )
+    parser.add_argument(
+        "--show-paths", action="store_true", help="show file names in the browser"
+    )
+    parser.add_argument(
+        "--published",
+        type=int,
+        default=0,
+        metavar="PORT",
+        help="inside a container only: listen on PORT for -p 127.0.0.1:PORT:PORT",
+    )
     args = parser.parse_args()
+    address = ("0.0.0.0", args.published) if args.published else ("127.0.0.1", 0)
     try:
-        with LocalServer(("127.0.0.1", 0), handler(Review(args.repo))) as server:
+        review = Review(args.repo, args.show_paths)
+        with LocalServer(address, handler(review, args.published)) as server:
             print(
                 f"Review at http://127.0.0.1:{server.server_port}/  ·  Ctrl-C to stop",
                 flush=True,

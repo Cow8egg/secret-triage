@@ -5,6 +5,29 @@ context_rows <- function(hits) {
   as.data.frame(do.call(rbind, lapply(hits, function(h) c(h$x, h$context))))
 }
 
+# The staged experiment keeps its original inputs. Later fields only refine
+# the policy in tiers() and the tree in R/field.R.
+ladder_fields <- c(
+  "width",
+  "variety",
+  "entropy",
+  "placeholder",
+  "assignment",
+  "key",
+  "fixture",
+  "production",
+  "reference",
+  "synthetic",
+  "structured"
+)
+all_fields <- c(
+  ladder_fields,
+  "issued",
+  "quoted",
+  "expression",
+  "wordlike"
+)
+
 #' Generate three consecutive lessons with independent synthetic roots.
 #' @return Coarse examples with curriculum stage and synthetic label.
 lessons <- function() {
@@ -58,7 +81,7 @@ lessons <- function() {
 #' @return Three bounded trees. Earlier examples recur to reduce forgetting.
 train_ladder <- function(data = lessons()) {
   lapply(1:3, function(stage) {
-    rows <- data[data$stage <= stage, setdiff(names(data), "stage")]
+    rows <- data[data$stage <= stage, c("label", ladder_fields)]
     rpart::rpart(
       label ~ .,
       data = rows,
@@ -73,21 +96,37 @@ train_ladder <- function(data = lessons()) {
   })
 }
 
+# A vote is evidence, not a command. The ensemble estimate counts as three
+# earlier reviews, and no finding moves on fewer than two dummy votes.
+prior_weight <- 3
+quorum <- 2L
+dummy_limit <- 0.3
+
 #' Classify risk while reserving protected shapes for human attention.
 #' @param data Coarse rows.
 #' @param models Optional cumulative trees.
 #' @param history Validated correction events, one per local vote.
-#' @return Coarse pattern codes, risk tiers and model estimates.
+#' @return Coarse pattern codes, risk tiers, model estimates and the number of
+#'   further dummy votes each finding needs. NA means votes cannot demote it.
 tiers <- function(data, models = NULL, history = character()) {
-  pattern <- do.call(paste0, data)
+  pattern <- do.call(paste0, data[all_fields])
+  literal <- data$reference == 0
   # A high-entropy literal or provider-shaped value may be pasted into a test.
   # Never let the model or a "dummy" vote remove it from the attention queue.
   protected <- data$structured == 1 |
-    (data$reference == 0 &
+    (literal &
       (data$production == 1 | (data$entropy >= 3 & data$width >= 2)))
+  # Names, paths and calls stay protected but do not head the queue.
+  textual <- data$wordlike == 1 | data$expression == 1
+  alarming <- data$structured == 1 |
+    (literal & data$production == 1) |
+    (protected & !textual)
   eligible <- !protected &
-    (data$reference == 1 | data$fixture == 1 | data$synthetic == 1)
-  obvious <- data$reference == 1 | (data$synthetic == 1 & data$fixture == 1)
+    (!literal | data$fixture == 1 | data$synthetic == 1)
+  # Strong evidence only. "mock" inside a password proves nothing, because a
+  # person may have chosen it. Inside an issued token it cannot be the value.
+  obvious <- !literal |
+    (data$synthetic == 1 & data$fixture == 1 & data$issued == 1)
   probability <- if (is.null(models)) {
     ifelse(obvious, 0, 0.5)
   } else {
@@ -101,31 +140,42 @@ tiers <- function(data, models = NULL, history = character()) {
     as.numeric(matrix(votes, nrow = nrow(data)) %*% c(0.1, 0.3, 0.6))
   }
   tier <- rep("uncertain", nrow(data))
-  tier[obvious & eligible & probability <= 0.3] <- "likely_dummy"
+  tier[obvious & eligible & probability <= dummy_limit] <- "likely_dummy"
   tier[
-    protected | (probability >= 0.8 & data$synthetic == 0 & data$fixture == 0)
+    alarming |
+      (probability >= 0.8 &
+        data$synthetic == 0 &
+        data$fixture == 0 &
+        !textual)
   ] <- "sensitive"
-  # A conflicting sensitive correction wins on the exact same coarse bucket.
-  # This is bounded supervision over features, never a value allowlist.
-  if (length(history)) {
-    codes <- substring(history, 1, 11)
-    labels <- substring(history, 12)
-    # Smooth each bucket with one prior observation from the ensemble.
-    # This online update shares evidence across different values and files,
-    # without letting a large bucket move the boundaries of adjacent buckets.
-    evidence <- function(label) {
-      counts <- table(codes[labels == label])
-      out <- as.numeric(counts[match(pattern, names(counts))])
-      out[is.na(out)] <- 0
-      out
-    }
-    negative <- evidence("d")
-    positive <- evidence("s")
-    probability <- (probability + positive) / (1 + negative + positive)
-    tier[eligible & negative > 0 & probability <= 0.3] <- "likely_dummy"
-    tier[positive > 0] <- "sensitive"
+  # Votes share evidence across findings with the same coarse pattern, so one
+  # mistake must not move a whole group. This is never a value allowlist.
+  size <- nchar(pattern[1])
+  codes <- substring(history, 1, size)
+  labels <- substring(history, size + 1L)
+  evidence <- function(label) {
+    as.numeric(table(factor(codes[labels == label], unique(pattern)))[pattern])
   }
-  list(tier = tier, pattern = pattern, probability = probability)
+  negative <- evidence("d")
+  positive <- evidence("s")
+  probability <- (prior_weight * probability + positive) /
+    (prior_weight + negative + positive)
+  tier[
+    eligible & negative >= quorum & probability <= dummy_limit
+  ] <- "likely_dummy"
+  # A sensitive vote always wins a conflict on the same pattern.
+  tier[positive > 0] <- "sensitive"
+  weight <- prior_weight + negative + positive
+  needed <- ceiling(probability * weight / dummy_limit - weight - 1e-9)
+  needed <- pmax(needed, quorum - negative)
+  needed[!eligible | positive > 0] <- NA
+  needed[tier == "likely_dummy"] <- 0
+  list(
+    tier = tier,
+    pattern = pattern,
+    probability = probability,
+    needed = needed
+  )
 }
 
 #' Generate the interactive review sandbox without storing source examples.
@@ -144,7 +194,7 @@ review_demo <- function() {
     "password=changeme",
     paste0("assert token=glpat-", random(21))
   )
-  hits <- parse_bytes(charToRaw(paste(lines, collapse = "\n")), 1L, 100L)
+  hits <- parse_bytes(charToRaw(paste(lines, collapse = "\n")), 1L, 100L)$hits
   for (i in seq_along(hits)) {
     hits[[i]]$alias <- "."
   }
@@ -154,6 +204,7 @@ review_demo <- function() {
     bytes = sum(nchar(lines)) + length(lines) - 1L,
     skipped = 0L,
     excluded = 0L,
+    binary = 0L,
     hits = hits
   )
 }
