@@ -1,0 +1,8 @@
+*
+!packages.lock
+!install.R
+!Makefile
+!guard.c
+!triage.R
+!R/
+!R/*.R

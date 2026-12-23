@@ -1,0 +1,18 @@
+ordering tree
+characters 52000
+passes 1
+candidates 220
+reviewed 220
+last_required 60
+planted 40
+missed 0
+remaining 0
+ordering rules (fallback)
+characters 52000
+passes 1
+candidates 220
+reviewed 220
+last_required 150
+planted 40
+missed 0
+remaining 0

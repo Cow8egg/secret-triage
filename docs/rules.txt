@@ -1,0 +1,24 @@
+
+ Rule number: 15 [label=review cover=60 (33%) prob=1.00]
+   placeholder< 0.5
+   width< 2.5
+   assignment>=0.5
+
+ Rule number: 29 [label=review cover=18 (10%) prob=0.56]
+   placeholder< 0.5
+   width< 2.5
+   assignment< 0.5
+   width>=1.5
+
+ Rule number: 6 [label=other cover=50 (28%) prob=0.10]
+   placeholder< 0.5
+   width>=2.5
+
+ Rule number: 28 [label=other cover=7 (4%) prob=0.00]
+   placeholder< 0.5
+   width< 2.5
+   assignment< 0.5
+   width< 1.5
+
+ Rule number: 2 [label=other cover=45 (25%) prob=0.00]
+   placeholder>=0.5

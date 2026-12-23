@@ -1,0 +1,32 @@
+# Disposable Linux amd64 VM executor with Docker and the documented toolchain.
+variables:
+  GIT_DEPTH: "0"
+  GIT_STRATEGY: clone
+
+verify:
+  tags: [isolated-linux-amd64]
+  timeout: 35m
+  script:
+    - |
+      set -euo pipefail
+      scratch=$(mktemp -d)
+      finish() {
+        result=$?
+        trap - EXIT
+        bash ci/guard.sh || result=1
+        rm -rf -- "$scratch"
+        exit "$result"
+      }
+      trap finish EXIT
+      bash ci/guard.sh
+      bash ci/audit.sh
+      export TRIAGE_LIBRARY="$scratch/library"
+      export R_LIBS_USER="$TRIAGE_LIBRARY"
+      export MAKEFLAGS=-j2 TZ=UTC
+      make deps
+      bash ci/quality.sh
+      make test
+      make demo
+      Rscript --vanilla triage.R benchmark
+      docker build -t secret-triage:demo .
+      docker run --rm --network none secret-triage:demo
