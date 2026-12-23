@@ -1,53 +1,58 @@
 # secret-triage
 
-Which findings should an engineer inspect first? On one 52,000-character synthetic document, the last of 40 planted values appeared at **rank 60 with a small tree and rank 150 with rules**. Both methods returned all 220 candidates.
+Secret scanners leave you with a long list. secret-triage tells you which finding to open first, shows the rule behind that choice, and never drops a finding.
 
-| One offline pass | Tree | Rules |
+**Tested on open source projects it had never seen, it halves the reading.** To see 90% of the real credentials it detected, you read the first 32% of its queue. Sorted by fixed rules, you read 64%.
+
+| 185 unseen projects with hand-labelled credentials | secret-triage | Gitleaks 8.30.1 |
 | --- | ---: | ---: |
-| Candidate reviews | 220 | 220 |
-| Planted values found | 40/40 | 40/40 |
-| Decoy lines also filtered | 180 | 180 |
-| Planted values remaining | 0 | 0 |
+| Real credentials found, average per project | **70%** | 22% |
+| Reported lines that are real | 9% | **84%** |
+| Real credentials seen if you read only as many lines as Gitleaks reports | 24% | **34%** |
 
-Only the verifier knows the position of the final planted value. A reviewer cannot safely stop there. The demo removes every candidate line in memory, including false positives, and checks for residual values. Real scans never modify files. [Full sanitized output](docs/demo.txt)
+So use Gitleaks to block commits, and this when you have to work through everything. The labels come from [Samsung CredData](https://github.com/Samsung/CredData). [Method, intervals and where the tree loses](docs/real-code.md)
 
-## Try it
+## Try it on your repository
 
-Use Linux or macOS with R 4.6.2 including recommended packages, Make, a C/C++ toolchain, ICU, libxml2 and pkg-config. [Installation and container options](docs/operations.md) cover dependencies and cleanup. From this checkout run the following.
+You only need Docker. The scan runs offline and cannot write to your code.
 
 ```sh
-make deps
-make demo
-make test
+docker build -t secret-triage:demo https://github.com/Cow8egg/secret-triage.git
+cd your-project
+docker run --rm --network none -v "$PWD:/app/inputs/repo:ro" secret-triage:demo \
+  repo inputs/repo --paths --allow-binary
 ```
-
-Look for `ordering tree`, `characters 52000`, `passes 1`, `reviewed 220`, `missed 0` and `remaining 0`. After dependency installation the demo and tests are offline. Run `Rscript --vanilla triage.R --no-model` for the same fixture with rules only. A missing model also produces `ordering rules (fallback)`. The test suite checks that the low-priority finding survives removal of the model.
-
-## Teach the review queue
-
-After setup, run `python3 reviewer/app.py` with Python 3.12+ and open the printed loopback address. In the synthetic practice queue, mark the local mock on line 3 **Dummy**. Five items in Review become four. All seven stay accessible. Restart to see the saved decision, or use **Undo last vote**.
-
-The [review console](reviewer/README.md) uses three cumulative trees and local corrections. It cannot verify that a credential works. In a separate stress test, 15 of 75 sensitive examples looked like dummy passwords and landed outside the main queue. Read the [learning results and feedback limits](docs/learning.md) before relying on the ranking.
-
-## Scan an approved working tree
-
-Place the authorized checkout under the ignored `inputs/` directory, then run `Rscript --vanilla triage.R repo inputs/project`. This covers hidden, ignored and untracked files too. Git metadata and history are outside this mode. For one file or directory with no Git exclusion use `scan` in place of `repo`. Supply a relative path under this workspace. The default command never searches the machine.
-
-- Exit 0 means no detections with complete coverage, or successful demo/evaluation.
-- Exit 1 means findings. Exit 2 takes precedence whenever coverage is incomplete or analysis fails.
-- Output contains counts and fixed categories. Add `--locations` only locally for ranked path ordinals and line numbers. [How to resolve ordinals and diagnose skips](docs/operations.md)
-- Run `Rscript --vanilla triage.R benchmark` with Git installed for a disposable 5,000-file drill. One local series found all 500 planted locations across 1,000 directories in a median **8.29 seconds** for traversal, detection and ranking. [Trial data and limits](docs/results.md)
 
 ```text
-explicit input → descriptor checks → bounded detector → coarse features
-                                                          ↓
-synthetic training families → pruned rpart tree → stable review order
-                                                          ↓
-separate test families → Rattle rules and confusion     counts only
+   1  sensitive     delimiter   R/benchmark.R:27
+   2  sensitive     delimiter   tests/run.R:62
+   3  sensitive     assignment  tests/run.R:197
 ```
 
-A classifier that suppresses negatives would have dropped five positive candidates from the held-out set. Ordering preserves them. The detector itself missed 15 unlabeled-looking positives on that split. No result here establishes real-world recall. Keep an independent maintained scanner for release checks. The [model card](docs/model.md) explains the errors, ranking comparison and [Rattle rules](docs/rules.txt). The [privacy test](tests/run.R) checks child-process output against a fresh canary and a deliberately contaminated control.
+Those are the first lines for this repository, whose tests build fake secrets. Values are never printed. Replace `repo` with `staged` for a pre-commit check or `history` for every commit. Add `--sarif` for code scanning tools, or `--baseline` so reviewed findings stay quiet. [All modes and exit codes](docs/operations.md)
 
-Use `make clean` to remove the compiled file guard. No saved model or workspace is needed.
+## Correct it when it is wrong
 
-[GitHub Actions, GitLab CI and local security checks](CI.md)
+![Review page asking for confirmation before a dummy vote moves one finding](docs/review.png)
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 --entrypoint python3 \
+  secret-triage:demo reviewer/app.py --published 8765
+```
+
+This opens seven practice findings at `http://127.0.0.1:8765/`. A dummy vote covers every finding with the same shape, so the page shows what would move before it saves. One vote never moves anything. Two wrong votes still can. [How votes work](docs/learning.md)
+
+## How it decides
+
+Each value becomes fifteen small numbers such as length band, character mix and "is this a function call". The value is then discarded. A decision tree trained on 140 other labelled projects [orders the queue](docs/field-rules.txt). Only strong evidence marks a finding as a likely dummy: `mock-7` as a password might be real, `mock-7` as an issued token cannot be.
+
+It is written in R because rpart fits a small tree from a [plain CSV](R/field.csv) in moments and rattle prints it as rules you can read. There is no opaque model file.
+
+## Limits
+
+- It missed 36% of the labelled credentials. A clean result proves nothing.
+- Five of 4,012 real credentials still landed in "likely dummy". Check that list too.
+- "Real" means a person judged the text to be a credential. Nobody tested whether it works.
+- Files over 4 MiB, lines over 4,096 bytes and encoded secrets are not read. Skipped input returns exit code 2.
+
+[Model card](docs/model.md) · [Timings](docs/results.md) · [CI](CI.md)

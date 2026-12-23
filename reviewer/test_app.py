@@ -89,7 +89,7 @@ class Session(unittest.TestCase):
                 request(303, token, dummy(page))
                 request(409, token, dummy(page))
                 page = request(200)
-                self.assertIn("Nothing moves yet. 1 more dummy vote", page)
+                self.assertIn("still needed after this one: 1.", page)
                 self.assertEqual(queue.data["labels"], 0)
                 request(303, queue.token, "cancel")
                 self.assertNotIn("Save vote", request(200))

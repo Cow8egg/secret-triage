@@ -124,11 +124,13 @@ class Review:
         if effect["needed"] < 0:
             result = "This pattern is protected. Dummy votes never lower it."
         elif effect["moves"]:
-            result = f'This vote moves {effect["moves"]} finding(s) to Likely dummy.'
+            count = effect["moves"]
+            noun = "finding" if count == 1 else "findings"
+            result = f"This vote moves {count} {noun} to Likely dummy."
         elif effect["needed"]:
             result = (
                 "Nothing moves yet. "
-                f'{effect["needed"]} more dummy vote(s) would move this group.'
+                f'Dummy votes still needed after this one: {effect["needed"]}.'
             )
         else:
             result = "This group is already in Likely dummy."

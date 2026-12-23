@@ -1,5 +1,7 @@
 # Model card and Rattle reproduction
 
+This page documents the original experiment on synthetic data. Its tree orders the `demo` document only. Scans use the [tree trained on labelled open source projects](real-code.md), because this one [did not transfer to real code](real-code.md#what-this-shows).
+
 Run `Rscript --vanilla triage.R evaluate` to regenerate the rules, matrix and ranking comparison with R 4.6.2, rpart 4.1.27 and rattle 5.6.2. [CRAN function reference](https://cran.r-project.org/web/packages/rattle/refman/rattle.html)
 
 ## What is measured
@@ -26,11 +28,15 @@ The baseline adds 10 for a key delimiter, 2 for an assignment, the entropy band 
 
 ## Training and interpretation
 
-Only width (cut points 12, 20, 32, 48), character-class count, empirical Shannon entropy band (2, 3, 4, 5 bits per symbol), placeholder, assignment and key-boundary flags reach the model. The same code fits from synthetic features for every model run. No serialized model, path, source group, line number or value enters prediction.
+For this tree, only width (cut points 12, 20, 32, 48), character-class count, empirical Shannon entropy band (2, 3, 4, 5 bits per symbol), placeholder, assignment and key-boundary flags reach the model. The same code fits from synthetic features for every run. No serialized model, path, source group, line number or value enters prediction.
 
 The classification tree has a maximum depth of four and at least six observations per leaf. Cost-complexity pruning tries 0.08, 0.04, 0.02 and 0.01 in order. Validation minimizes mean squared probability error, preferring the first tie. The selected 0.02 retains all four splits of the small initial tree. The final split is reserved for reporting. [Rule 15](rules.txt) routes a non-placeholder assignment under 32 characters to a leaf with 60 review labels out of 60. That pattern can fail on short dummy assignments. Delimiters, provider formats, URI credentials and JWT-shaped tokens are covered in the repository drill but underrepresented in training.
 
 [Tests](../tests/run.R) compare rule text with a direct `rattle::asRules` call on the trained tree and the checked-in artifact. They compare `rattle::errorMatrix` with direct predictions, independent counts and expected totals. Rules are display text only.
+
+## The tree used for scans
+
+[field.R](../R/field.R) fits one rpart tree of depth eight at most from [field.csv](../R/field.csv), which holds 977 coarse patterns with a real and an other weight. Weights shrink large projects by the square root of their size, and the real class gets a prior of 0.2. The result has 46 leaves. [Its rules](field-rules.txt) are printed by rattle and compared with the fitted tree in `make test`. The scores are not probabilities.
 
 ## Optional Rattle desktop walkthrough
 
