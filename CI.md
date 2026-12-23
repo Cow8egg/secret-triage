@@ -21,4 +21,10 @@ binary formats. Keep sensitive jobs isolated and avoid logging credentials.
 If a real credential appears, stop publishing, revoke it, review affected
 history and logs privately, and rescan before release.
 
+The `container` job builds the image and runs [the published commands](ci/container.sh)
+against this checkout: demo, tree, history, staged, SARIF, baseline and review page.
+Neither job downloads the evaluation corpus. `make test` recomputes the published
+real-code numbers from the checked-in tables. Run `bash evaluation/run.sh` by hand
+to rebuild those tables from the source projects.
+
 The CI dependency check also sends public dependency names and versions to OSV via Python 3. It fails on an advisory or incomplete response. The offline demo does not perform this check.

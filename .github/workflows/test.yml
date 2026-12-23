@@ -28,12 +28,22 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/ui-env"
           source "$RUNNER_TEMP/ui-env/bin/activate"
           python3 -m pip install --require-hashes -r reviewer/requirements.txt
-          python3 -m compileall -q reviewer
-          black --check reviewer
-          flake8 --max-line-length=105 reviewer
-          mypy --strict --cache-dir=/dev/null reviewer
+          python3 -m compileall -q reviewer evaluation
+          black --check reviewer evaluation
+          flake8 --max-line-length=105 reviewer evaluation
+          mypy --strict --cache-dir=/dev/null reviewer evaluation
           python3 reviewer/test_app.py
           make demo
           Rscript --vanilla triage.R benchmark
       - if: always()
         run: bash ci/guard.sh
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: docker build -t secret-triage:demo .
+      - run: bash ci/container.sh
