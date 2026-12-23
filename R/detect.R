@@ -36,10 +36,51 @@ features <- function(value, context) {
   )
 }
 
+#' Encode candidate-local cues before discarding the value.
+#' @param value Candidate text, used only inside this call.
+#' @param category Fixed detector family.
+#' @param fixture Binary evidence of a test or example context.
+#' @param production Binary evidence of an operational context.
+#' @return Numeric features, fixed category and zero raw evidence.
+candidate <- function(value, category, fixture, production) {
+  strong <- category %in%
+    c("provider", "jwt", "userinfo", "delimiter") ||
+    any(vapply(structured, grepl, logical(1), x = value, perl = TRUE))
+  flags <- c(
+    fixture = fixture,
+    production = production,
+    reference = grepl(
+      "^\\$([A-Za-z_][A-Za-z0-9_]*|\\{[A-Za-z_][A-Za-z0-9_]*\\})$",
+      value
+    ),
+    synthetic = grepl(
+      "^(dummy|fake|mock|not[-_]real|changeme|replace[-_]me)([-_0-9]|$)|^x{3,}$",
+      value,
+      ignore.case = TRUE
+    ),
+    structured = strong
+  )
+  list(
+    category = category,
+    x = features(value, category),
+    context = as.integer(flags) |> setNames(names(flags))
+  )
+}
+
 #' Detect assignments, contextual tokens and private key boundaries.
 #' @param line A single validated line of at most 4096 bytes.
 #' @return List of coarse feature vectors with fixed detector categories.
-detect <- function(line) {
+#' @param fixture Coarse fixture flag, never a path.
+#' @param production Coarse production flag.
+detect <- function(line, fixture = FALSE, production = FALSE) {
+  fixture <- fixture ||
+    grepl(
+      "(?i)\\b(assert|fixture|mock|synthetic|example|scanner_test|test_that|detect|scan|scan_line)\\b",
+      line,
+      perl = TRUE
+    )
+  production <- production ||
+    grepl("(?i)\\b(prod|production|live|deploy)\\b", line, perl = TRUE)
   hits <- list()
   if (
     grepl(
@@ -48,7 +89,7 @@ detect <- function(line) {
       perl = TRUE
     )
   ) {
-    hits <- list(list(category = "delimiter", x = features("key", "delimiter")))
+    hits <- list(candidate("key", "delimiter", fixture, production))
   }
   pattern <- "(?i)\\b[[:alnum:]_]*(?:token|secret|password|passwd|pwd|api[_-]?key|private[_-]?key|credential|access[_-]?key[_-]?id|client[_-]?secret)[\"']?\\s*[:=]\\s*[\"']?([^\"'[:space:],;]{1,4096})"
   # A non-overlapping match consumes the value once, so contextual detection
@@ -58,9 +99,11 @@ detect <- function(line) {
     start <- attr(matches, "capture.start")[, 1]
     end <- start + attr(matches, "capture.length")[, 1] - 1
     for (i in seq_along(start)) {
-      hits[[length(hits) + 1L]] <- list(
-        category = "assignment",
-        x = features(substr(line, start[i], end[i]), "assignment")
+      hits[[length(hits) + 1L]] <- candidate(
+        substr(line, start[i], end[i]),
+        "assignment",
+        fixture,
+        production
       )
     }
     regmatches(line, list(matches)) <- " "
@@ -72,9 +115,11 @@ detect <- function(line) {
       next
     }
     for (token in regmatches(line, matches)[[1]]) {
-      hits[[length(hits) + 1L]] <- list(
-        category = category,
-        x = features(token, category)
+      hits[[length(hits) + 1L]] <- candidate(
+        token,
+        category,
+        fixture,
+        production
       )
     }
     regmatches(line, matches) <- " "
@@ -87,9 +132,9 @@ detect <- function(line) {
       if (tolower(token) == "authorization") {
         next
       }
-      x <- features(token, "context")
-      if (x["entropy"] >= 2) {
-        hits[[length(hits) + 1L]] <- list(category = "context", x = x)
+      item <- candidate(token, "context", fixture, production)
+      if (item$x["entropy"] >= 2) {
+        hits[[length(hits) + 1L]] <- item
       }
     }
   }

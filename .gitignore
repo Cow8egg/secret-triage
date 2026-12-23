@@ -5,3 +5,6 @@
 /.library/
 /inputs/
 /synthetic/
+/.triage-feedback
+/.triage-demo-feedback
+/.triage-pending-*

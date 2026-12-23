@@ -110,3 +110,67 @@ SEXP peak_mib(void) {
     return ScalarReal(usage.ru_maxrss / 1024.0);
 #endif
 }
+
+// A private, bounded version-one event log. Lock the workspace descriptor so
+// concurrent writers never lock an obsolete inode after an atomic rename.
+#include <sys/file.h>
+#include <stdlib.h>
+#define EVENT_LIMIT (13 * 256)
+SEXP feedback_log(SEXP demo, SEXP expected, SEXP replacement) {
+    const char *path = asLogical(demo) ? ".triage-demo-feedback" : ".triage-feedback";
+    char stage[] = ".triage-pending-XXXXXX";
+    int dir = open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (dir < 0)
+        return R_NilValue;
+    int changing = replacement != R_NilValue;
+    int ok = !flock(dir, (changing ? LOCK_EX : LOCK_SH) | LOCK_NB);
+    char bytes[EVENT_LIMIT + 1];
+    size_t count = 0;
+    struct stat info;
+    if (ok && fstatat(dir, path, &info, AT_SYMLINK_NOFOLLOW)) {
+        ok = errno == ENOENT;
+    } else if (ok) {
+        ok = S_ISREG(info.st_mode) && info.st_nlink == 1;
+        int fd = ok ? openat(dir, path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) : -1;
+        ok = fd >= 0 && !fstat(fd, &info) && S_ISREG(info.st_mode) &&
+             info.st_nlink == 1 && info.st_uid == geteuid() &&
+             (info.st_mode & 0777) == 0600 && info.st_size <= EVENT_LIMIT;
+        if (ok) {
+            ssize_t n = read(fd, bytes, sizeof(bytes));
+            ok = n >= 0 && n == info.st_size && n % 13 == 0;
+            if (ok)
+                count = (size_t)n;
+        }
+        if (fd >= 0)
+            close(fd);
+    }
+    if (ok && changing) {
+        ok = TYPEOF(expected) == RAWSXP && TYPEOF(replacement) == RAWSXP &&
+             length(replacement) <= EVENT_LIMIT && length(replacement) % 13 == 0 &&
+             length(expected) == (int)count &&
+             (!count || !memcmp(bytes, RAW(expected), count));
+        int fd = ok ? mkstemp(stage) : -1;
+        if (fd >= 0) {
+            size_t size = length(replacement);
+            ok = !fchmod(fd, 0600) &&
+                 (!size || write(fd, RAW(replacement), size) == (ssize_t)size) &&
+                 !fsync(fd);
+            if (close(fd) || !ok || rename(stage, path)) {
+                unlink(stage);
+                ok = 0;
+            }
+        } else {
+            ok = 0;
+        }
+    }
+    close(dir);
+    if (!ok)
+        return R_NilValue;
+    if (changing)
+        return replacement;
+    SEXP result = PROTECT(allocVector(RAWSXP, count));
+    if (count)
+        memcpy(RAW(result), bytes, count);
+    UNPROTECT(1);
+    return result;
+}

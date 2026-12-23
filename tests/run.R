@@ -146,6 +146,15 @@ privacy <- function() {
     any(grepl("ordering tree", findings)),
     any(grepl("line 1", findings))
   )
+  # The feedback event and JSON report must also be free of canary bytes.
+  json <- run(c("repo", "inputs", "--json", "--feedback"), 1, '"findings":1')
+  code <- jsonlite::fromJSON(json)$items$pattern[1]
+  run(
+    c("repo", "inputs", "--json", "--feedback", "--label", code, "sensitive"),
+    1,
+    '"labels":1'
+  )
+  run(c("repo", "inputs", "--json", "--feedback", "--undo"), 1, '"labels":0')
   writeLines("ordinary text", "clean")
   run(c("scan", "clean", "--no-model"), 0, "findings 0")
   writeBin(as.raw(c(0x00, 0x20)), "inputs/binary")
@@ -181,6 +190,12 @@ privacy <- function() {
   writeLines(paste0("secret=", strrep("x", 40)), "low")
   low <- run(c("scan", "low", "--locations"), 1, "findings 1")
   stopifnot(any(grepl("line 1", low)))
+  dir.create("tests")
+  writeLines('password="dummy-value"', "tests/secret_scan.R")
+  run(c("repo", "tests", "--json"), 1, '"attention":0')
+  dir.create("live")
+  writeLines('password="dummy-value"', "live/config")
+  run(c("repo", "live", "--json"), 1, '"tier":"sensitive"')
   run("export", 0, "")
   stopifnot(file.rename("R/model.R", "missing"))
   fallback <- run(
@@ -192,3 +207,5 @@ privacy <- function() {
   cat("Canary, limits, boundaries, exit codes and missing model passed\n")
 }
 privacy()
+
+source("tests/review.R")

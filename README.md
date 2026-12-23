@@ -23,6 +23,12 @@ make test
 
 Look for `ordering tree`, `characters 52000`, `passes 1`, `reviewed 220`, `missed 0` and `remaining 0`. After dependency installation the demo and tests are offline. Run `Rscript --vanilla triage.R --no-model` for the same fixture with rules only. A missing model also produces `ordering rules (fallback)`. The test suite checks that the low-priority finding survives removal of the model.
 
+## Teach the review queue
+
+After setup, run `python3 reviewer/app.py` with Python 3.12+ and open the printed loopback address. In the synthetic practice queue, mark the local mock on line 3 **Dummy**. Five items in Review become four. All seven stay accessible. Restart to see the saved decision, or use **Undo last vote**.
+
+The [review console](reviewer/README.md) uses three cumulative trees and local corrections. It cannot verify that a credential works. In a separate stress test, 15 of 75 sensitive examples looked like dummy passwords and landed outside the main queue. Read the [learning results and feedback limits](docs/learning.md) before relying on the ranking.
+
 ## Scan an approved working tree
 
 Place the authorized checkout under the ignored `inputs/` directory, then run `Rscript --vanilla triage.R repo inputs/project`. This covers hidden, ignored and untracked files too. Git metadata and history are outside this mode. For one file or directory with no Git exclusion use `scan` in place of `repo`. Supply a relative path under this workspace. The default command never searches the machine.

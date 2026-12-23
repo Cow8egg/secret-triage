@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review queue · Secret Triage</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f7;color:#172734;font:16px/1.5 system-ui,sans-serif}
+main,header{max-width:980px;margin:auto;padding:0 24px}
+header,nav,footer,.buttons,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-block:20px;justify-content:space-between;border-bottom:1px solid #cdd7db}
+header b{font:700 15px monospace;letter-spacing:1px}header b:before{content:'◈';margin-right:10px;font-size:20px;color:#007563}
+h1{font-size:clamp(28px,5vw,40px);margin:0;letter-spacing:-.04em}
+section{margin:34px 0 12px;justify-content:space-between}
+p{max-width:74ch;color:#495f6b;margin:10px 0 22px}
+small{display:block;color:#546873;font-size:14px;overflow-wrap:anywhere}
+nav{gap:4px}a,button{font:600 14px system-ui;color:#264657;padding:10px 14px;border:1px solid transparent;text-decoration:none;border-radius:7px;cursor:pointer}
+a:hover,button:hover{background:#e2eeed}
+button{border-color:#bbcad0;background:white}
+button:disabled{opacity:.55;cursor:default}
+.active,.active:hover{background:#173f42;color:white}
+article{display:grid;grid-template-columns:55px 1fr 170px auto;align-items:center;gap:14px;padding:17px 20px;border-bottom:1px solid #e0e6ea}
+article:last-child{border:0}
+article b{color:#546873;font:15px monospace}
+article span,header span{width:fit-content;font-size:13px;font-weight:650;padding:4px 10px;border-radius:20px}
+.sensitive,.bad{background:#ffe5df;color:#902f21}
+.uncertain{background:#fff1cf;color:#744600}
+.ok,.likely_dummy{background:#d9f3ea;color:#075f4d}
+.panel{margin:16px 0;background:white;border:1px solid #d5dfe2;border-radius:12px;overflow:hidden}
+.panel p{padding:10px 20px}
+footer{justify-content:space-between;padding:6px 0 35px}
+button[value$$=":sensitive"]{color:#90351a}
+@media(max-width:700px){article{grid-template-columns:34px 1fr auto;gap:7px;padding:14px 10px}.buttons{grid-column:2/-1}main{padding:0 12px}nav a{padding:9px 7px}}
+</style>
+<header><b>SECRET TRIAGE</b><span class="$status">$coverage</span></header>
+<main>
+<form method="post">
+<input type="hidden" name="token" value="$token">
+<section><div><small>$mode · Local only</small><h1>Review queue</h1></div>
+<div class="buttons"><button name="action" value="rescan">Rescan</button>
+<button name="action" value="undo" $undo>Undo last vote</button></div></section>
+<p>Check the source locally before voting. Each vote affects similar findings and triggers a new scan. Protected patterns stay in review. No source values appear here.</p>
+<nav aria-label="Findings">$tabs</nav>
+<div class="panel">$rows</div>
+<footer><small>$labels saved votes · Page $page of $pages</small><div>$prev $next</div></footer>
+</form>
+</main>
+</html>

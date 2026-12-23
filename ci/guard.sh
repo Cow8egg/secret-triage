@@ -35,7 +35,7 @@ for tree in . "$@"; do
 done
 while IFS= read -r -d '' path; do
   case "${path##*/}" in
-    *.tfstate*|*.tfplan*|*.tfvars*|*.plan|.env|.env.*|*.pem|*.key|*.p12|*.pfx|*.jks|*kubeconfig*|*.swp|*.bak|*.tmp|*~|.Rhistory|.RData|credentials.json|id_rsa|*.sql.gz|*.dump|*.sqlite*|*.db|*.db-wal|*.db-shm)
+    .triage-feedback|.triage-demo-feedback|.triage-pending-*|*.tfstate*|*.tfplan*|*.tfvars*|*.plan|.env|.env.*|*.pem|*.key|*.p12|*.pfx|*.jks|*kubeconfig*|*.swp|*.bak|*.tmp|*~|.Rhistory|.RData|credentials.json|id_rsa|*.sql.gz|*.dump|*.sqlite*|*.db|*.db-wal|*.db-shm)
       echo 'Sensitive state, database, key or temporary file detected. Inspect privately.' >&2
       exit 1 ;;
   esac

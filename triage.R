@@ -7,6 +7,8 @@ main <- function(args) {
       "Rscript --vanilla triage.R [demo] [--no-model]\n",
       "Rscript --vanilla triage.R scan|repo RELATIVE_PATH [--locations] [--no-model]\n",
       "Rscript --vanilla triage.R evaluate | export | benchmark\n",
+      "Rscript --vanilla triage.R review-demo | curriculum\n",
+      "Scan, repo and review-demo: [--json | --locations] [--feedback [--label PATTERN dummy|sensitive | --undo]]\n",
       "Example: Rscript --vanilla triage.R scan inputs/config --locations\n",
       "Exit 0 clean or successful demo/evaluation, 1 findings, 2 incomplete or failed.\n",
       "Locations are file ordinals and line numbers. Rules never hide findings.\n",
@@ -18,17 +20,33 @@ main <- function(args) {
   source("R/detect.R")
   source("R/scan.R")
   source("R/demo.R")
+  change <- character()
+  at <- which(args %in% c("--label", "--undo"))
+  if (length(at)) {
+    stopifnot(length(at) == 1L)
+    change <- args[at:length(args)]
+    args <- head(args, at - 1L)
+  }
   disabled <- "--no-model" %in% args
   locations <- "--locations" %in% args
-  args <- args[!args %in% c("--locations", "--no-model")]
+  json <- "--json" %in% args
+  feedback <- "--feedback" %in% args
+  args <- args[
+    !args %in% c("--locations", "--no-model", "--json", "--feedback")
+  ]
   if (!length(args)) {
     args <- "demo"
   }
   command <- args[1]
+  path_command <- command %in% c("scan", "repo")
+  reviewing <- path_command || command == "review-demo"
   stopifnot(
-    command %in% c("demo", "benchmark", "evaluate", "export", "scan", "repo"),
-    length(args) == if (command %in% c("scan", "repo")) 2L else 1L,
-    !locations || command %in% c("scan", "repo")
+    reviewing ||
+      command %in% c("demo", "benchmark", "evaluate", "export", "curriculum"),
+    length(args) == if (path_command) 2L else 1L,
+    reviewing || !(locations || json || feedback || length(change)),
+    !(json && locations),
+    !length(change) || feedback
   )
   tree <- if (!disabled) {
     tryCatch(
@@ -67,9 +85,37 @@ main <- function(args) {
     }
     return(0L)
   }
-  cat(if (is.null(tree)) "ordering rules (fallback)" else "ordering tree", "\n")
-  if (command %in% c("scan", "repo")) {
-    return(report(scan_path(args[2], command == "repo"), tree, locations))
+  if (!json) {
+    cat(
+      if (is.null(tree)) "ordering rules (fallback)" else "ordering tree",
+      "\n"
+    )
+  }
+  if (reviewing || command == "curriculum" || command == "benchmark") {
+    source("R/ladder.R")
+  }
+  if (command == "curriculum") {
+    stopifnot(!is.null(tree))
+    source("R/challenge.R")
+    return(curriculum())
+  }
+  if (reviewing || command == "benchmark") {
+    source("R/review.R")
+  }
+  if (reviewing) {
+    if (json) {
+      stopifnot(requireNamespace("jsonlite", quietly = TRUE))
+    }
+    if (path_command) {
+      scan <- scan_path(args[2], command == "repo")
+    } else {
+      if (feedback) {
+        dyn.load("guard.so")
+      }
+      scan <- review_demo()
+    }
+    queue <- queue_report(scan, tree, !path_command, feedback, change)
+    return(emit_queue(scan, queue, locations, json))
   }
   if (command == "benchmark") {
     source("R/benchmark.R")

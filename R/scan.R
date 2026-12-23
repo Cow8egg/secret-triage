@@ -3,7 +3,15 @@
 #' @param file Integer ordinal, never a path string.
 #' @param limit Remaining finding capacity.
 #' @return List of feature records, or NULL for rejected input.
-parse_bytes <- function(bytes, file, limit) {
+#' @param fixture Whether entry is in a test or example context.
+#' @param production Whether entry is in an operational context.
+parse_bytes <- function(
+  bytes,
+  file,
+  limit,
+  fixture = FALSE,
+  production = FALSE
+) {
   if (any(bytes == as.raw(0))) {
     return(NULL)
   }
@@ -18,7 +26,7 @@ parse_bytes <- function(bytes, file, limit) {
   }
   hits <- list()
   for (i in grep(prefilter, lines, perl = TRUE)) {
-    for (hit in detect(lines[i])) {
+    for (hit in detect(lines[i], fixture, production)) {
       if (length(hits) >= limit) {
         return(NULL)
       }
@@ -84,7 +92,21 @@ scan_path <- function(path, repo = FALSE) {
     if (is.raw(data)) {
       state$budget <- state$budget - length(data)
       found <- tryCatch(
-        parse_bytes(data, state$entries, 50000L - state$count),
+        parse_bytes(
+          data,
+          state$entries,
+          50000L - state$count,
+          grepl(
+            "(^|[./_-])(tests?|specs?|fixtures?|examples?|samples?|mocks?)([./_-]|$)",
+            entry,
+            ignore.case = TRUE
+          ),
+          grepl(
+            "(^|[./_-])(prod|production|live|deploy)([./_-]|$)",
+            entry,
+            ignore.case = TRUE
+          )
+        ),
         error = function(e) NULL
       )
     }
@@ -125,49 +147,4 @@ review_order <- function(hits, tree) {
   priority <- if (is.null(tree)) baseline(data) else score(tree, data)
   stopifnot(length(priority) == length(hits), all(is.finite(priority)))
   order(-priority, seq_along(priority))
-}
-
-#' Emit fixed categories and counts. Optional ordinals are local-only.
-#' @param scan Coverage and findings from scan_path.
-#' @param tree Optional fitted tree.
-#' @param locations Print ranked file ordinals and line numbers.
-#' @return Exit status, with incomplete coverage taking precedence.
-report <- function(scan, tree, locations) {
-  hits <- scan$hits
-  index <- review_order(hits, tree)
-  cat(
-    if (scan$skipped) "INCOMPLETE" else "COMPLETE",
-    "entries",
-    scan$entries,
-    "files",
-    scan$files,
-    "bytes",
-    scan$bytes,
-    "git_excluded",
-    scan$excluded,
-    "skipped",
-    scan$skipped,
-    "findings",
-    length(hits),
-    "\n"
-  )
-  categories <- vapply(hits, function(h) h$category, "")
-  for (category in c("assignment", "context", "delimiter", names(structured))) {
-    cat(category, sum(categories == category), "\n")
-  }
-  if (locations) {
-    for (i in index) {
-      cat(
-        "entry",
-        hits[[i]]$file,
-        "location",
-        hits[[i]]$alias,
-        "line",
-        hits[[i]]$line,
-        hits[[i]]$category,
-        "\n"
-      )
-    }
-  }
-  if (scan$skipped) 2L else as.integer(length(hits) > 0L)
 }

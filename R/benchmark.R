@@ -54,13 +54,14 @@ benchmark <- function(tree) {
   }
   start <- proc.time()
   scan <- scan_path(path, TRUE)
-  order <- review_order(scan$hits, tree)
+  queue <- queue_report(scan, tree, FALSE, FALSE, character())
   elapsed <- proc.time() - start
   where <- vapply(scan$hits, function(h) h$file, integer(1))
   line <- vapply(scan$hits, function(h) h$line, integer(1))
   expected <- 1L + (0:499) * 12L + 2L + locations
   stopifnot(
-    length(order) == 500,
+    queue$findings == 500,
+    queue$attention == 500,
     all(where == expected),
     all(line == numbers),
     scan$skipped == 0,
@@ -72,6 +73,8 @@ benchmark <- function(tree) {
     scan$files,
     "bytes",
     scan$bytes,
+    "attention",
+    queue$attention,
     "planted 500 located",
     length(where),
     "skipped",
